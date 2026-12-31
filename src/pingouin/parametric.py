@@ -1792,7 +1792,7 @@ def ancova(data=None, dv=None, between=None, covar=None, effsize="np2"):
     # Add effect sizes
     aov[effsize] = _eta_squared(aov["SS"], effsize)
 
-    # Add bw as an attribute (for rm_corr function)
+    # Add bw as an attribute (slope of the last covariate)
     aov = _postprocess_dataframe(aov)
     aov.bw_ = model.params.iloc[-1]
     return aov

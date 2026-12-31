@@ -22,6 +22,7 @@ from pingouin.correlation import (
     rcorr,
     rm_corr,
 )
+from pingouin.parametric import ancova
 
 
 def test_corr():
@@ -308,6 +309,25 @@ def test_rmcorr():
     assert stats.at["rm_corr", "dof"] == 38
     assert np.allclose(np.round(stats.at["rm_corr", "CI95"], 2), [-0.71, -0.23])
     assert stats.at["rm_corr", "pval"] == 0.001
+    # Same results as the ANCOVA with an unbalanced design (one subject with a single observation)
+    df_unb = df.drop(index=df.index[df["Subject"] == 1][1:])
+    stats = rm_corr(data=df_unb, x="pH", y="PacO2", subject="Subject")
+    aov = ancova(data=df_unb, dv="PacO2", covar="pH", between="Subject")
+    assert np.isclose(stats.at["rm_corr", "r"], np.sign(aov.bw_) * np.sqrt(aov.at[1, "np2"]))
+    assert np.isclose(stats.at["rm_corr", "pval"], aov.at[1, "p_unc"])
+    assert stats.at["rm_corr", "dof"] == aov.at[2, "DF"]
+    # Near-perfect correlation: the p-value must not be rounded to zero
+    df_near = df.assign(PacO2=df["pH"] + 1e-4 * df["PacO2"])
+    stats = rm_corr(data=df_near, x="pH", y="PacO2", subject="Subject")
+    aov = ancova(data=df_near, dv="PacO2", covar="pH", between="Subject")
+    assert 0 < stats.at["rm_corr", "pval"] < 1e-50
+    assert np.isclose(np.log(stats.at["rm_corr", "pval"]), np.log(aov.at[1, "p_unc"]))
+    # Undefined if one variable never varies within subjects, or without residual degrees of freedom
+    df_const = df.assign(pH=df["Subject"] / 10)
+    df_dof = df.drop(index=df.index[df.duplicated("Subject")][1:])
+    for data in [df_const, df_dof]:
+        stats = rm_corr(data=data, x="pH", y="PacO2", subject="Subject")
+        assert stats[["r", "pval", "power"]].isna().all(axis=None)
     # Test with less than 3 subjects (same behavior as R package)
     with pytest.raises(ValueError):
         rm_corr(data=df[df["Subject"].isin([1, 2])], x="pH", y="PacO2", subject="Subject")

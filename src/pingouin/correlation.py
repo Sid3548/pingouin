@@ -7,10 +7,8 @@ from scipy.spatial.distance import pdist, squareform
 from scipy.stats import kendalltau, pearsonr, spearmanr
 
 from .bayesian import bayesfactor_pearson
-from .config import _no_rounding
 from .effsize import compute_esci
 from .multicomp import _multicomp_triu
-from .parametric import ancova
 from .power import power_corr
 from .utils import (
     _DEFAULT_PVAL_STARS,
@@ -1206,9 +1204,6 @@ def rm_corr(data=None, x=None, y=None, subject=None):
     within-individual association for paired measures assessed on two or more occasions for
     multiple individuals.
 
-    This function uses :py:func:`pingouin.ancova` and therefore requires statsmodels, which is an
-    optional dependency (``pip install "pingouin[extras]"``).
-
     From `Bakdash and Marusich (2017)
     <https://doi.org/10.3389/fpsyg.2017.00456>`_:
 
@@ -1220,6 +1215,13 @@ def rm_corr(data=None, x=None, y=None, subject=None):
         Like a Pearson correlation coefficient, the rmcorr coefficient
         is bounded by − 1 to 1 and represents the strength of the linear
         association between two variables.*
+
+    The coefficient is computed as the Pearson correlation between ``x`` and ``y`` after subtracting
+    the mean of each subject, which gives the same result as the ANCOVA without fitting one
+    intercept per subject.
+
+    The correlation is undefined, and NaN is returned, if ``x`` or ``y`` never varies within subjects
+    or if there are no residual degrees of freedom.
 
     Results have been tested against the `rmcorr <https://github.com/cran/rmcorr>`_ R package.
 
@@ -1241,25 +1243,30 @@ def rm_corr(data=None, x=None, y=None, subject=None):
         >>> df = pg.read_dataset("rm_corr")
         >>> g = pg.plot_rm_corr(data=df, x="pH", y="PacO2", subject="Subject")
     """
+    from scipy.stats import t
 
     data = _check_rm_corr_data(data, x, y, subject)
 
-    # Using PINGOUIN
-    with _no_rounding():  # For max precision
-        aov = ancova(dv=y, covar=x, between=subject, data=data)
-    bw = aov.bw_  # Beta within parameter
-    sign = np.sign(bw)
-    dof = int(aov.at[2, "DF"])
+    # Deviations from the mean of each subject
+    xy = data[[x, y]].astype(float)
+    grp = xy.groupby(data[subject], observed=True)
+    dev = (xy - grp.transform("mean")).to_numpy()
+    dof = len(xy) - grp.ngroups - 1
     n = dof + 2
-    ssfactor = aov.at[1, "SS"]
-    sserror = aov.at[2, "SS"]
-    rm = sign * np.sqrt(ssfactor / (ssfactor + sserror))
-    pval = aov.at[1, "p_unc"]
-    ci = compute_esci(stat=rm, nx=n, eftype="pearson").tolist()
-    pwr = power_corr(r=rm, n=n, alternative="two-sided")
+    # Below this tolerance, the deviations are only rounding errors
+    tol = 10 * np.finfo(float).eps * np.abs(xy.to_numpy()).max(axis=0)
+    if dof < 1 or (np.abs(dev).max(axis=0) <= tol).any():
+        rm, pval, ci, pwr = np.nan, np.nan, [np.nan, np.nan], np.nan
+    else:
+        rm = pearsonr(dev[:, 0], dev[:, 1])[0]
+        with np.errstate(divide="ignore"):  # Perfect correlation
+            tval = rm * np.sqrt(dof / (1 - rm**2))
+        pval = 2 * t.sf(np.abs(tval), dof)
+        ci = compute_esci(stat=rm, nx=n, eftype="pearson").tolist()
+        pwr = power_corr(r=rm, n=n, alternative="two-sided")
     # Convert to Dataframe
     stats = pd.DataFrame(
-        {"r": rm, "dof": int(dof), "pval": pval, "CI95": [ci], "power": pwr}, index=["rm_corr"]
+        {"r": rm, "dof": dof, "pval": pval, "CI95": [ci], "power": pwr}, index=["rm_corr"]
     )
     return _postprocess_dataframe(stats)
 

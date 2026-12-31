@@ -23,8 +23,8 @@ or, with `uv <https://docs.astral.sh/uv/>`_:
 
     uv pip install --upgrade pingouin
 
-A few functions require optional dependencies: statsmodels (:py:func:`pingouin.ancova`,
-:py:func:`pingouin.rm_corr`, and :py:func:`pingouin.anova` with unbalanced or N-way designs) and
+A few functions require optional dependencies: statsmodels (:py:func:`pingouin.ancova`
+and :py:func:`pingouin.anova` with unbalanced or N-way designs) and
 mpmath (one-sided :py:func:`pingouin.bayesfactor_pearson`). To install them as well, use:
 
 .. code-block:: bash

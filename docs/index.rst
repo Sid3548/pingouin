@@ -78,8 +78,8 @@ The main dependencies of Pingouin are:
 Some functions additionally require the following optional dependencies, which can be installed
 with ``pip install "pingouin[extras]"``:
 
-* `Statsmodels <https://www.statsmodels.org/>`_ >= 0.14.5: :py:func:`pingouin.ancova`,
-  :py:func:`pingouin.rm_corr` and :py:func:`pingouin.anova` with unbalanced or N-way designs
+* `Statsmodels <https://www.statsmodels.org/>`_ >= 0.14.5: :py:func:`pingouin.ancova`
+  and :py:func:`pingouin.anova` with unbalanced or N-way designs
 * `Mpmath <http://mpmath.org/>`_: one-sided :py:func:`pingouin.bayesfactor_pearson`
 
 Pingouin can be easily installed using `uv <https://docs.astral.sh/uv/>`_

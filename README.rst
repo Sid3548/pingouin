@@ -89,8 +89,8 @@ The main dependencies of Pingouin are:
 Some functions additionally require the following optional dependencies, which can be installed
 with ``pip install "pingouin[extras]"``:
 
-* `Statsmodels <https://www.statsmodels.org/>`_ >= 0.14.5: ``ancova``, ``rm_corr`` and
-  ``anova`` with unbalanced or N-way designs
+* `Statsmodels <https://www.statsmodels.org/>`_ >= 0.14.5: ``ancova`` and ``anova`` with
+  unbalanced or N-way designs
 * `Mpmath <http://mpmath.org/>`_: one-sided ``bayesfactor_pearson``
 
 Pingouin is a Python 3 package and is currently tested for Python 3.11+.
